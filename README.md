@@ -1,7 +1,6 @@
 # ◆ GEODE
 
-**Your filesystem, spatialized.** A love letter to the lost 3D file
-explorers of the 90s — pilot a little glowing dart through space where every
+**Your filesystem, spatialized. Pilot a little glowing dart through space where every
 folder is a hollow geodesic sphere with a glowing aperture. Fly through the
 opening and the geode balloons around you: bigger on the inside, containing
 its own suns, orbiting sub-geodes, and rings of file cards.
