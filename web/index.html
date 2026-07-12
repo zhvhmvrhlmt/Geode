@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GEODE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="./css/hud.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div id="top-left">
+    <div id="brand">◆ GEODE</div>
+    <div id="crumbs"></div>
+  </div>
+
+  <div id="top-right">
+    <div id="stats"></div>
+    <div id="modes"></div>
+    <div id="buttons">
+      <button id="btn-hidden" title="toggle hidden files (H)">·H·</button>
+      <button id="btn-mute" title="mute (M)">🔊</button>
+      <button id="btn-help" title="help (/)">?</button>
+    </div>
+  </div>
+
+  <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
+
+  <div id="target"></div>
+
+  <div id="banner"></div>
+  <div id="toast"></div>
+
+  <div id="exit-marker">EXIT<span>▲</span></div>
+
+  <div id="nowplaying"></div>
+
+  <div id="search">
+    <input id="search-input" type="text" placeholder="search…" spellcheck="false">
+    <div id="search-status"></div>
+    <div id="search-results"></div>
+  </div>
+
+  <div id="prompt">
+    <div class="p-box">
+      <div id="prompt-label"></div>
+      <input id="prompt-input" type="text" spellcheck="false">
+    </div>
+  </div>
+
+  <div id="preview">
+    <div class="p-head">
+      <span id="p-title"></span>
+      <span class="p-btns">
+        <button id="p-open">OPEN IN APP</button>
+        <button id="p-close">✕</button>
+      </span>
+    </div>
+    <div id="p-body"></div>
+  </div>
+
+  <div id="bottom">
+    <div id="speedo">
+      <span id="speed-val">000</span><span id="speed-unit">u/s</span>
+      <div class="bar"><div id="throttle-bar"></div></div>
+      <div class="bar" id="boost-wrap"><div id="boost-bar"></div><label>BOOST</label></div>
+    </div>
+  </div>
+
+  <div id="help">
+    <div class="panel">
+      <h2>◆ GEODE — flight manual</h2>
+      <table>
+        <tr><td>MOUSE</td><td>steer</td></tr>
+        <tr><td>W / S</td><td>thrust forward / back</td></tr>
+        <tr><td>A / D</td><td>strafe</td></tr>
+        <tr><td>SPACE / C</td><td>lift / sink</td></tr>
+        <tr><td>Q / E</td><td>roll</td></tr>
+        <tr><td>SHIFT</td><td>booster (watch the heat)</td></tr>
+        <tr><td>CLICK / F</td><td>autopilot to target · preview file</td></tr>
+        <tr><td>O</td><td>open target in its app</td></tr>
+        <tr><td>V</td><td>view: orbit · grid · list</td></tr>
+        <tr><td>B</td><td>sort: A-Z · recent · size</td></tr>
+        <tr><td>/</td><td>search everything from here down</td></tr>
+        <tr><td>G</td><td>grab target / release into a geode (move)</td></tr>
+        <tr><td>T</td><td>trash target (press twice)</td></tr>
+        <tr><td>N</td><td>new folder here</td></tr>
+        <tr><td>X</td><td>stop the music</td></tr>
+        <tr><td>R</td><td>reveal target in Finder</td></tr>
+        <tr><td>BACKSPACE</td><td>eject up one level</td></tr>
+        <tr><td>H</td><td>toggle hidden files</td></tr>
+        <tr><td>M</td><td>mute</td></tr>
+        <tr><td>ESC</td><td>release the stick</td></tr>
+      </table>
+      <p>Fly into a geode's glowing aperture to enter it.<br>Every folder is bigger on the inside.</p>
+    </div>
+  </div>
+
+  <div id="splash">
+    <div class="s-inner">
+      <div class="s-mark">◆</div>
+      <h1>G E O D E</h1>
+      <p class="s-tag">your filesystem, spatialized</p>
+      <p class="s-go">CLICK TO TAKE THE HELM</p>
+      <button id="grant" style="display:none">GRANT A FOLDER</button>
+      <div class="s-keys">
+        <span>MOUSE steer</span><span>WASD thrust</span><span>SHIFT boost</span>
+        <span>SPACE/C lift</span><span>CLICK enter/open</span><span>BKSP eject</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
