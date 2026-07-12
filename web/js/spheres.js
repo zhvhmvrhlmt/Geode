@@ -108,7 +108,7 @@ export function makeGeode({ radius, color, items = 0, denied = false, interior =
     map: glowTexture(),
     color: denied ? new THREE.Color(0xff3333) : col,
     transparent: true,
-    opacity: denied ? 0.2 : 0.34,
+    opacity: denied ? 0.07 : 0.12,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });

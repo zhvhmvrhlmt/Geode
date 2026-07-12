@@ -339,3 +339,134 @@ html, body { height: 100%; overflow: hidden; background: #01030a; }
   border: 1px solid rgba(125, 227, 255, 0.15); border-radius: 999px; padding: 4px 12px;
 }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ================= INVADERS MODE ================= */
+:root {
+  --neon-pink: #ff2d95;
+  --neon-cyan: #29f5ff;
+  --neon-lime: #b6ff2d;
+}
+
+/* CRT overlay: scanlines + faint aperture mask, GPU-cheap, pointer-blind */
+#crt {
+  position: absolute; inset: 0; display: none; pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg,
+      rgba(0, 0, 0, 0.18) 0px, rgba(0, 0, 0, 0.18) 1px,
+      transparent 1px, transparent 3px);
+  mix-blend-mode: multiply;
+  opacity: 0.35;
+  animation: crt-drift 8s linear infinite;
+}
+@keyframes crt-drift { 0% { background-position: 0 0; } 100% { background-position: 0 6px; } }
+#crt::after {
+  content: ''; position: absolute; inset: -20% 0;
+  background: linear-gradient(0deg, transparent 46%, rgba(255, 255, 255, 0.04) 50%, transparent 54%);
+  animation: crt-bar 6s linear infinite;
+}
+@keyframes crt-bar { 0% { transform: translateY(-40%); } 100% { transform: translateY(40%); } }
+#c-vignette {
+  position: absolute; inset: 0; display: none; pointer-events: none;
+  background: radial-gradient(ellipse at center,
+    transparent 55%, rgba(10, 0, 24, 0.2) 78%, rgba(10, 0, 24, 0.45) 100%);
+  transition: background 0.08s;
+}
+body.invaders #crt, body.invaders #c-vignette { display: block; }
+#c-vignette.hurt {
+  background: radial-gradient(ellipse at center,
+    transparent 38%, rgba(255, 20, 60, 0.12) 62%, rgba(255, 20, 60, 0.5) 100%);
+}
+#c-vignette.critical {
+  animation: crit-pulse 0.9s ease-in-out infinite;
+}
+@keyframes crit-pulse {
+  0%, 100% { background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 20, 60, 0.08) 70%, rgba(255, 20, 60, 0.35) 100%); }
+  50% { background: radial-gradient(ellipse at center, transparent 38%, rgba(255, 20, 60, 0.16) 62%, rgba(255, 20, 60, 0.55) 100%); }
+}
+
+/* combat strip */
+#combat {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+  display: none; flex-direction: column; align-items: center; gap: 8px;
+}
+body.invaders #combat { display: flex; }
+body.invaders #stats, body.invaders #modes, body.invaders #target,
+body.invaders #exit-marker { display: none !important; }
+#c-row { display: flex; gap: 18px; align-items: baseline; }
+.c-cell {
+  font-family: var(--mono); font-size: 12px; letter-spacing: 0.22em;
+  color: var(--neon-cyan);
+  text-shadow: 0 0 8px rgba(41, 245, 255, 0.8), 1px 0 0 rgba(255, 45, 149, 0.55), -1px 0 0 rgba(182, 255, 45, 0.4);
+}
+.c-cell b { font-weight: 400; font-size: 16px; }
+.c-cell.dim { color: #5f7f95; text-shadow: none; }
+#c-combo { color: var(--neon-pink); text-shadow: 0 0 10px rgba(255, 45, 149, 0.9); }
+#c-combo:empty { display: none; }
+#c-combo.pop { animation: combo-pop 0.22s ease; }
+@keyframes combo-pop { 0% { transform: scale(1.7); } 100% { transform: scale(1); } }
+#c-diff { color: var(--neon-lime); text-shadow: 0 0 8px rgba(182, 255, 45, 0.7); }
+#c-shield {
+  position: relative; width: 280px; height: 7px;
+  background: rgba(41, 245, 255, 0.1); border: 1px solid rgba(41, 245, 255, 0.35);
+  border-radius: 4px;
+}
+#c-shield-bar {
+  height: 100%; width: 100%; border-radius: 3px;
+  background: var(--neon-cyan); box-shadow: 0 0 12px rgba(41, 245, 255, 0.8);
+  transition: width 0.12s ease, background 0.3s, box-shadow 0.3s;
+}
+#c-shield.low #c-shield-bar { background: #ff3355; box-shadow: 0 0 14px rgba(255, 51, 85, 0.9); }
+#c-shield label {
+  position: absolute; right: -64px; top: -4px;
+  font-family: var(--mono); font-size: 9px; letter-spacing: 0.25em; color: #6c93a8;
+}
+
+/* kill feed */
+#killfeed {
+  position: absolute; right: 22px; bottom: 90px; display: none;
+  flex-direction: column-reverse; align-items: flex-end; gap: 5px;
+  pointer-events: none;
+}
+body.invaders #killfeed { display: flex; }
+.kf-row {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+  color: var(--text); background: rgba(6, 12, 20, 0.5);
+  border-right: 2px solid var(--neon-pink);
+  padding: 3px 10px; border-radius: 4px;
+  max-width: 40vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  animation: kf-in 0.18s ease, kf-out 0.5s ease 3.2s forwards;
+}
+.kf-row b { color: var(--neon-pink); font-weight: 400; }
+.kf-row .kf-pts { color: var(--neon-lime); }
+@keyframes kf-in { 0% { opacity: 0; transform: translateX(30px); } 100% { opacity: 1; } }
+@keyframes kf-out { 100% { opacity: 0; } }
+
+/* center announcements */
+#bigtext {
+  position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%);
+  font-family: var(--mono); text-align: center; pointer-events: none;
+  opacity: 0; white-space: pre-line;
+}
+#bigtext.show { opacity: 1; animation: big-in 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+#bigtext .bt-main {
+  font-size: 44px; letter-spacing: 0.4em; margin-left: 0.4em; color: #fff;
+  text-shadow: 0 0 24px var(--neon-pink), 0 0 60px var(--neon-pink),
+    2px 0 0 rgba(41, 245, 255, 0.6), -2px 0 0 rgba(255, 45, 149, 0.6);
+}
+#bigtext .bt-sub {
+  margin-top: 10px; font-size: 13px; letter-spacing: 0.3em; color: var(--neon-cyan);
+  text-shadow: 0 0 10px rgba(41, 245, 255, 0.7);
+}
+#bigtext.glitch .bt-main { animation: glitch 0.35s steps(2) infinite; }
+@keyframes big-in { 0% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@keyframes glitch {
+  0% { text-shadow: 3px 0 0 var(--neon-cyan), -3px 0 0 var(--neon-pink), 0 0 24px var(--neon-pink); }
+  50% { text-shadow: -3px 1px 0 var(--neon-cyan), 3px -1px 0 var(--neon-pink), 0 0 40px var(--neon-cyan); }
+}
+
+/* combat reticle */
+body.invaders #reticle i { border-color: var(--neon-pink); width: 12px; height: 12px; }
+body.invaders #reticle b { background: var(--neon-pink); box-shadow: 0 0 6px var(--neon-pink); }
+body.invaders #reticle { animation: ret-spin 0.4s ease; }
+@keyframes ret-spin { 0% { transform: translate(-50%, -50%) rotate(90deg) scale(1.6); } 100% { transform: translate(-50%, -50%) rotate(0) scale(1); } }
+body.invaders #reticle.fire i { border-color: #fff; }

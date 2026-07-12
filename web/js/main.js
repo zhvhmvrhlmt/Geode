@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Ship } from './ship.js';
 import { loadIconGeometries } from './icons3d.js';
 import { World, R_INT } from './world.js';
+import { InvadersMode } from './invaders.js';
 import { HUD } from './hud.js';
 import { AudioEngine } from './audio.js';
 import {
@@ -32,14 +33,15 @@ scene.fog = new THREE.FogExp2(0x01030a, 0.0011);
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 5000);
 camera.position.set(0, 20, 120);
 
-scene.add(new THREE.AmbientLight(0x33465e, 1.1));
+const ambient = new THREE.AmbientLight(0x33465e, 1.1);
+scene.add(ambient);
 const camLight = new THREE.PointLight(0xbfd9e8, 30, 60, 2);
 scene.add(camLight);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.55, 0.35, 0.62,
+  new THREE.Vector2(window.innerWidth, window.innerHeight), 0.17, 0.35, 0.62,
 );
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
@@ -107,6 +109,8 @@ function wrapDust(center) {
 const audio = new AudioEngine();
 const ship = new Ship(scene);
 let world = null;
+let invaders = null;
+const inCombat = () => invaders && invaders.active;
 
 // camera continuity: snap the chase cam on teleports and world rebases
 ship.onTeleport = () => {
@@ -238,6 +242,7 @@ document.getElementById('splash').addEventListener('click', async () => {
 
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (invaders) invaders.setPaused(!locked); // invaders holds its breath
   if (locked) {
     audio.ensure();
     hud.hideSplash();
@@ -252,11 +257,28 @@ document.addEventListener('mousemove', (e) => {
 });
 
 document.addEventListener('mousedown', (e) => {
-  if (locked && e.button === 0 && world) world.interact(currentTarget);
+  if (!locked || e.button !== 0 || !world) return;
+  if (inCombat()) invaders.mouseDown();
+  else world.interact(currentTarget);
+});
+
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0 && invaders) invaders.mouseUp();
 });
 
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  if (e.code === 'KeyL' && world && flightReady && !ship.frozen && invaders) {
+    invaders.toggle(locked);
+    return;
+  }
+  if (inCombat()) {
+    // combat swallows the explorer keys — no trashing files mid-dogfight
+    if (e.code === 'KeyO') invaders.cycleDifficulty();
+    if (e.code === 'KeyM') hud.setMuted(audio.toggleMute());
+    if ((e.code === 'Slash' && e.shiftKey) || e.code === 'F1') hud.toggleHelp();
+    return;
+  }
   if (e.code === 'Slash' && !e.shiftKey && flightReady && !searchPanel.isOpen()) {
     e.preventDefault();
     searchPanel.open();
@@ -318,7 +340,8 @@ function updateCamera(dt, speedFrac) {
     const look = ship.pos.clone().addScaledVector(ship.forward(), 12);
     camera.lookAt(look);
   }
-  const targetFov = baseFov + speedFrac * 9 + (ship.boosting ? 6 : 0) + (ship.frozen ? 8 : 0);
+  const targetFov = baseFov + speedFrac * 9 + (ship.boosting ? 6 : 0) + (ship.frozen ? 8 : 0)
+    + (inCombat() ? invaders.fovKick() : 0);
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 5));
     camera.updateProjectionMatrix();
@@ -368,29 +391,40 @@ let frame = 0;
 
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, clock.getDelta());
+  let dt = Math.min(0.05, clock.getDelta());
+  if (inCombat()) dt = invaders.scaleDt(dt); // hitstop bends time for everyone
   const t = clock.elapsedTime;
   frame += 1;
 
   const { speed, maxSpeed } = ship.update(locked ? dt : 0);
   if (world) world.update(dt, camera, t);
+  if (invaders) invaders.update(dt, t);
 
   updateCamera(dt, Math.min(1, speed / 80));
-  if (frame % 3 === 0) updateTarget();
+  if (inCombat()) invaders.applyShake(camera, dt);
+  if (frame % 3 === 0) {
+    if (inCombat()) invaders.updateAim();
+    else updateTarget();
+  }
   if (frame % 2 === 0) updateExitMarker();
-  if (frame % 300 === 0 && flightReady && world) world.refreshDiff();
+  if (frame % 300 === 0 && flightReady && world && !inCombat()) world.refreshDiff();
   wrapDust(ship.pos);
 
   hud.speed(speed, maxSpeed, ship.throttle, ship.boostHeat, ship.overheated, ship.boosting);
   audio.update(ship.throttle, ship.boosting ? 1 : 0, dt);
 
-  // the cosmos moves with the music
+  // the cosmos moves with the music — or with the march, in combat
   const lv = audio.levels();
   const pulse = lv.playing ? Math.min(1, lv.bass * 0.5 + lv.beat * 0.7) : 0;
-  bloom.strength = 0.55 + pulse * 0.6;
+  if (inCombat()) {
+    bloom.strength = invaders.bloomStrength(pulse);
+    if (world) world.pulse = Math.max(pulse, invaders.beat);
+  } else {
+    bloom.strength = 0.17 + pulse * 0.2;
+    if (world) world.pulse = pulse;
+  }
   dust.material.size = 0.22 + pulse * 0.4;
   camLight.intensity = 30 + pulse * 100;
-  if (world) world.pulse = pulse;
 
   composer.render();
 }
@@ -413,6 +447,8 @@ async function hasServer() {
   world = new World(scene, ship, hud, audio);
   world.onWorldShift = (shift) => camera.position.sub(shift);
   world.onFileOpen = activateFile;
+  invaders = new InvadersMode({ scene, camera, world, ship, hud, audio, ambient });
+  window.GEODE = { world, ship, invaders, audio, camera }; // console/debug handle
   hud.setModes(world.view, world.sort);
   const grantBtn = document.getElementById('grant');
   const splashGo = document.querySelector('.s-go');

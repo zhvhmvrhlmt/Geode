@@ -59,6 +59,7 @@ export class HUD {
   }
 
   setHidden(on) { this.btnHidden.classList.toggle('on', on); }
+  setAimLock(on) { this.reticle.classList.toggle('lock', on); }
   setMuted(m) { this.btnMute.textContent = m ? '🔇' : '🔊'; }
 
   setTarget(t) {
@@ -153,6 +154,72 @@ export class HUD {
   hideSplash() { this.splash.classList.add('gone'); }
   showSplash() { this.splash.classList.remove('gone'); }
   toggleHelp() { this.help.classList.toggle('show'); }
+
+  // ------------------------------------------------------ invaders mode
+
+  combatEnter() {
+    document.body.classList.add('invaders');
+    this._kfN = 0;
+  }
+
+  combatExit() {
+    document.body.classList.remove('invaders');
+    document.getElementById('killfeed').innerHTML = '';
+    this.hideBigText();
+    const v = document.getElementById('c-vignette');
+    v.className = '';
+  }
+
+  combatStats({ score, best, wave, combo, shield, low }) {
+    const $ = (id) => document.getElementById(id);
+    $('c-score').textContent = String(score).padStart(6, '0');
+    $('c-best').textContent = String(best).padStart(6, '0');
+    $('c-wave').textContent = String(wave).padStart(2, '0');
+    const comboEl = $('c-combo');
+    const txt = combo > 1 ? `×${combo}` : '';
+    if (comboEl.textContent !== txt) {
+      comboEl.textContent = txt;
+      comboEl.classList.remove('pop');
+      void comboEl.offsetWidth;
+      comboEl.classList.add('pop');
+    }
+    document.getElementById('c-shield-bar').style.width = `${Math.max(0, shield)}%`;
+    document.getElementById('c-shield').classList.toggle('low', !!low);
+    const vig = document.getElementById('c-vignette');
+    vig.classList.toggle('critical', !!low && shield > 0);
+  }
+
+  setDifficulty(name) {
+    document.getElementById('c-diff').textContent = name;
+  }
+
+  killFeed(name, pts, verb = 'VAPORIZED') {
+    const feed = document.getElementById('killfeed');
+    const row = document.createElement('div');
+    row.className = 'kf-row';
+    row.innerHTML = `▸ <b>${esc(name)}</b> ${verb} <span class="kf-pts">+${pts}</span>`;
+    feed.appendChild(row);
+    while (feed.children.length > 6) feed.removeChild(feed.firstChild);
+    setTimeout(() => row.remove(), 4000);
+  }
+
+  bigText(main, sub = '', glitch = false) {
+    const el = document.getElementById('bigtext');
+    el.innerHTML = `<div class="bt-main">${esc(main)}</div>${sub ? `<div class="bt-sub">${esc(sub)}</div>` : ''}`;
+    el.className = glitch ? 'show glitch' : 'show';
+    void el.offsetWidth;
+  }
+
+  hideBigText() {
+    document.getElementById('bigtext').className = '';
+  }
+
+  hurtFlash() {
+    const v = document.getElementById('c-vignette');
+    v.classList.add('hurt');
+    clearTimeout(this._hurtT);
+    this._hurtT = setTimeout(() => v.classList.remove('hurt'), 160);
+  }
 }
 
 function esc(s) {

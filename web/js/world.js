@@ -50,7 +50,9 @@ function lookQuat(from, to, up = new THREE.Vector3(0, 1, 0)) {
   return new THREE.Quaternion().setFromRotationMatrix(m);
 }
 
-function ease(t) { return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; }
+// C2 smootherstep: velocity AND acceleration hit zero at both ends, so the
+// balloon transitions stop without the jerk that reads as a "skip".
+function ease(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
 
 export class World {
   constructor(scene, ship, hud, audio) {
@@ -81,6 +83,7 @@ export class World {
     this.onWorldShift = null; // main hooks this to keep the camera continuous
     this.onFileOpen = null;   // main routes this to previews
     this.pulse = 0;           // music reactivity, driven by main
+    this.combat = false;      // invaders mode: layout + traversal + file ops pause
     this.sunGlow = null;
     this.sunGroup = null;
 
@@ -524,7 +527,7 @@ export class World {
   // Per-frame: glide every node (and its labels, and the sun) toward the
   // active view's target.
   applyLayout(dt, elapsed, snap = false) {
-    if (!this.itemOrder.length) return;
+    if (!this.itemOrder.length || this.combat) return;
     const k = snap ? 1 : 1 - Math.exp(-dt * 3.5);
     const { right } = this._basis;
     const listMode = this.view === 'list';
@@ -626,7 +629,7 @@ export class World {
     node.group.userData.haloBase = node.haloMat ? node.haloMat.opacity : 0;
 
     this.transition = {
-      type: 'enter', t: 0, dur: 1.05, node, H0, Q: wq,
+      type: 'enter', t: 0, dur: 1.2, node, H0, Q: wq,
       r: enterR, K: R_INT / enterR, gOld, oldLabelFade,
       fetchRes: null, contentBuilt: false,
       haloBase: node.haloMat ? node.haloMat.opacity : null,
@@ -766,7 +769,7 @@ export class World {
     wallNode.userData.origParent.attach(wallNode); // lands on its old spot exactly
     const L = gOld.worldToLocal(A.clone());
     this.transition = {
-      type: 'exitSeam', t: 0, dur: 1.0, gOld, wallNode, A, L,
+      type: 'exitSeam', t: 0, dur: 1.15, gOld, wallNode, A, L,
       K: gOld.scale.x, state: gOld.userData.state,
     };
     this.wall = null;
@@ -1001,7 +1004,9 @@ export class World {
       }
       tr.t = Math.min(1, tr.t + dt / tr.dur);
       const f = ease(tr.t);
-      const s = 1 + (tr.K - 1) * f;
+      // log-space growth: zoom is perceived logarithmically, so K^f keeps the
+      // apparent expansion rate steady instead of piling it up at the end
+      const s = Math.exp(Math.log(tr.K) * f);
       tr.gOld.scale.setScalar(s);
       tr.gOld.position.copy(tr.H0).multiplyScalar(1 - s);
       for (const o of tr.oldLabelFade) o.mat.opacity = o.base * Math.max(0, 1 - tr.t * 4);
@@ -1020,7 +1025,7 @@ export class World {
     if (tr.type === 'exitSeam') {
       tr.t = Math.min(1, tr.t + dt / tr.dur);
       const f = ease(tr.t);
-      const s = tr.K + (1 - tr.K) * f;
+      const s = Math.exp(Math.log(tr.K) * (1 - f)); // log-space shrink, same reason as enter
       tr.gOld.scale.setScalar(s);
       tr.gOld.position.copy(tr.A).addScaledVector(tr.L, -s);
       const out = Math.max(0, 1 - tr.t * 2); // interior contents fade behind you
@@ -1065,6 +1070,7 @@ export class World {
     // dir-sphere collisions & entries
     for (const n of this.nodes) {
       if (n.type !== 'dir' || n === this.grabbed) continue;
+      if (n.holder && !n.holder.visible) continue; // shot down in invaders mode
       const wp = n.group.getWorldPosition(tmpV);
       const d = ship.pos.distanceTo(wp);
       const r = n.effR || n.radius;
@@ -1081,7 +1087,7 @@ export class World {
         const local = n.group.worldToLocal(ship.pos.clone()).normalize();
         const inward = tmpV2.copy(wp).sub(ship.pos).normalize();
         const movingIn = ship.vel.dot(inward) > 0;
-        if (local.z > HOLE_COS && movingIn && !n.denied) {
+        if (local.z > HOLE_COS && movingIn && !n.denied && !this.combat) {
           this.startEnter(n);
           return;
         }
@@ -1110,7 +1116,7 @@ export class World {
         const dir = ship.pos.clone().normalize();
         const localZ = dir.dot(tmpV.copy(Z).applyQuaternion(this.wall.quat));
         const vn = ship.vel.dot(dir);
-        if (localZ > HOLE_COS && vn > 0) {
+        if (localZ > HOLE_COS && vn > 0 && !this.combat) {
           this.startExit();
         } else if (vn > 0) {
           ship.pos.setLength(R_INT * 0.97);
@@ -1206,7 +1212,7 @@ export class World {
   }
 
   interact(info) {
-    if (!info || this.transition) return;
+    if (!info || this.transition || this.combat) return;
     const node = info.node;
     if (info.sun) {
       const here = this.stack[this.stack.length - 1];
@@ -1235,7 +1241,7 @@ export class World {
 
   // Tractor beam: grab a node; it rides ahead of the ship until dropped.
   grab(node) {
-    if (this.transition || !node || node.type === 'sun' || node.denied) return;
+    if (this.transition || this.combat || !node || node.type === 'sun' || node.denied) return;
     this.ship.autopilot = null;
     this.grabbed = node;
     this.audio.blip();
@@ -1274,7 +1280,7 @@ export class World {
 
   // Double-press confirm, then off to the Trash (or gone, in browser mode).
   requestTrash(node) {
-    if (this.transition || !node || node.type === 'sun') return;
+    if (this.transition || this.combat || !node || node.type === 'sun') return;
     const perm = backendCaps().trash === 'permanent';
     if (this._trashArm !== node || Date.now() > this._trashArmT) {
       this._trashArm = node;
@@ -1346,7 +1352,7 @@ export class World {
   // Quiet re-list of the current folder; new files materialize, gone ones
   // vanish. Runs on a timer from main.
   async refreshDiff() {
-    if (this.transition || this.grabbed || this._diffBusy || !this.currentListing) return;
+    if (this.transition || this.grabbed || this._diffBusy || this.combat || !this.currentListing) return;
     const here = this.stack[this.stack.length - 1];
     if (!here || here.path === null) return;
     this._diffBusy = true;
